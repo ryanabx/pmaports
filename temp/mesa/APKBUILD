@@ -15,7 +15,7 @@
 maintainer="Ryan Brue <ryanbrue.dev@gmail.com>"
 pkgname=mesa
 pkgver=27.0.0_git20261120
-pkgrel=5
+pkgrel=6
 _commit="6ff9e9bf99326b479efc8042aa68cdb1af103d19"
 pkgdesc="Mesa DRI OpenGL library (amazon-sheldonp PowerVR test build)"
 url="https://www.mesa3d.org"
@@ -137,6 +137,7 @@ source="mesa-$_commit.tar.gz::https://gitlab.freedesktop.org/mesa/mesa/-/archive
 	0059-LOCAL-pvr-pad-linear-depth-stencil-to-32-pixels-on-pa.patch
 	0060-LOCAL-DEBUG-pvr-PVR_MEM_REPORT-seconds-prints-the-de.patch
 	0061-LOCAL-DEBUG-zink-ZINK_MEM_REPORT-seconds-prints-the-.patch
+	0062-zink-size-slabs-to-their-entries.patch
 	"
 builddir="$srcdir/mesa-$_commit"
 options="!check"
@@ -322,4 +323,5 @@ d4cf3e04c2eb9d92e219352d5e6cbb4cca0baa31531b81f53fae42790343e10eae37ed5ead89c0da
 6da0860d78a7d8caf63374b3839c6a0e3d8db34d958c58fa4738a1daadcfb5455a4d7f3946127773f9447ef76bb3b73d4a85e26ea04f60332fa52fcebcc30eaa  0059-LOCAL-pvr-pad-linear-depth-stencil-to-32-pixels-on-pa.patch
 766e5abaacae0dec1e227e69184ec3c1ef1fa7f2631eda362b13a0b65553bd4f00606e8c883d40da177926015d6bc45f7bbc62c703abadf5d0e643a957a52060  0060-LOCAL-DEBUG-pvr-PVR_MEM_REPORT-seconds-prints-the-de.patch
 6683493f2acece806089df3e78a1891b77cc476d70808f544ee34854bd6f2d57749f4869b58f8a6dbeddcb6c2153950d6cac3aa12575b3fec34863d0a9289bfb  0061-LOCAL-DEBUG-zink-ZINK_MEM_REPORT-seconds-prints-the-.patch
+f4cae28067adeaa1b5a9b1fba8d6216e178fd80be3f4891b4e78f9d579c28642afef54ce0ecb692a6d42930af6aa8e6e8f06f1357977b6bfd4a029e88dfb4bb2  0062-zink-size-slabs-to-their-entries.patch
 "

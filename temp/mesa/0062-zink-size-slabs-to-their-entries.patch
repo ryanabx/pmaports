@@ -1,0 +1,67 @@
+From d692823c6b686991779f37948e610a740451667a Mon Sep 17 00:00:00 2001
+From: Ryan Brue <ryanbrue.dev@gmail.com>
+Date: Sun, 29 Nov 2026 23:51:57 -0600
+Subject: [PATCH] zink: size slabs to their entries
+
+Every slab was twice the largest slab entry (2 MiB), whatever the size
+of the entries it holds, and pb_slabs keeps separate slabs per memory
+type, size order and power-of-two/3-4 class. A process that allocates a
+few small buffers in many size classes (Qt Quick's layers, glyph
+textures and their depth buffers) pins a 2 MiB slab for each class:
+on a 1 GB PowerVR GE8300 board a Qt Quick browser held 22-30 MiB of
+slabs for 4-6 MiB of entries.
+
+Size each slab for at least ZINK_SLAB_MIN_ENTRIES (8) entries, no less
+than 64 KiB and no more than before. The 3/4 rule is kept. Slab buffers
+are now created with ZINK_ALLOC_NO_SUBALLOC so that a small slab is a
+memory object of its own rather than an entry of a larger slab; this
+also keeps slab buffers out of the reuse cache.
+
+Generated-by: LLM
+---
+ src/gallium/drivers/zink/zink_bo.c | 14 +++++++++++---
+ 1 file changed, 11 insertions(+), 3 deletions(-)
+
+diff --git a/src/gallium/drivers/zink/zink_bo.c b/src/gallium/drivers/zink/zink_bo.c
+index 2d67818d79d..b8e1d30c72a 100644
+--- a/src/gallium/drivers/zink/zink_bo.c
++++ b/src/gallium/drivers/zink/zink_bo.c
+@@ -76,6 +76,9 @@ struct zink_sparse_commitment {
+    uint32_t page;
+ };
+ 
++#define ZINK_SLAB_MIN_ENTRIES 8
++#define ZINK_SLAB_MIN_SIZE (64 * 1024)
++
+ struct zink_slab {
+    struct pb_slab base;
+    struct zink_bo *buffer;
+@@ -1399,8 +1402,12 @@ bo_slab_alloc(struct zink_screen *screen, unsigned mem_type_idx, unsigned entry_
+    unsigned max_entry_size = 1 << (screen->pb.bo_slabs.min_order + screen->pb.bo_slabs.num_orders - 1);
+ 
+    if (entry_size <= max_entry_size) {
+-      /* The slab size is twice the size of the largest possible entry. */
+-      slab_size = max_entry_size * 2;
++      /* Size the slab to its entries rather than to the largest entry:
++       * each size class gets its own slabs, so a fixed 2 MiB per class
++       * holds megabytes for a few small buffers.
++       */
++      slab_size = util_next_power_of_two(entry_size * ZINK_SLAB_MIN_ENTRIES);
++      slab_size = CLAMP(slab_size, ZINK_SLAB_MIN_SIZE, max_entry_size * 2);
+ 
+       if (!util_is_power_of_two_nonzero(entry_size)) {
+          assert(util_is_power_of_two_nonzero(entry_size * 4 / 3));
+@@ -1419,8 +1426,9 @@ bo_slab_alloc(struct zink_screen *screen, unsigned mem_type_idx, unsigned entry_
+    }
+    assert(slab_size != 0);
+ 
++   /* The slab is a buffer of its own, never sub-allocated from another slab. */
+    slab->buffer = zink_bo(zink_bo_create(screen, slab_size, slab_size, zink_heap_from_domain_flags(screen->info.mem_props.memoryTypes[mem_type_idx].propertyFlags, 0),
+-                                         0, mem_type_idx, NULL, clientptr_heap));
++                                         ZINK_ALLOC_NO_SUBALLOC, mem_type_idx, NULL, clientptr_heap));
+    if (!slab->buffer)
+       goto fail;
+ 
+-- 
+2.56.1
+
