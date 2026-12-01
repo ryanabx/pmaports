@@ -1,24 +1,16 @@
-From 9c2fe6110a94fa9c0dec3c95ce5504f4fe11a872 Mon Sep 17 00:00:00 2001
+From 5d354de498476efdad700d8970aad0d2e714ac99 Mon Sep 17 00:00:00 2001
 From: Ryan Brue <ryanbrue.dev@gmail.com>
 Date: Mon, 30 Nov 2026 22:34:30 -0600
-Subject: [PATCH] LOCAL TEST: settings to limit the video formats sites are
- offered
+Subject: [PATCH] Add settings to limit the video formats sites are offered
 
-Settings in a new [Video] group, all off by default:
-
-- PreferH264: answer the page's media capability queries
-  (MediaSource.isTypeSupported, canPlayType, mediaCapabilities.decodingInfo)
-  as unsupported for AV1, VP9 and VP8, so sites send H.264, which costs far
-  less to decode in software.
-- MaxVideoHeight, MaxVideoFrameRate: the same for taller or faster video.
-
-Measured on a Fire TV Stick (4x A53, 1 GB) with YouTube's TV app
-(youtube.com/tv): device-mainline-work
-notes/sheldonp/AURA-YOUTUBE-SMOOTH-2026-11-30.md.
+Prefer H.264, a highest video quality and a 30 fps limit. When set, a
+page script reports the excluded formats as unsupported, so sites such
+as YouTube send a stream that low-power devices can decode in software.
 ---
- app/browsersettings.kcfg | 14 ++++++++++
- app/qml/WebView.qml      | 55 ++++++++++++++++++++++++++++++++++++++--
- 2 files changed, 67 insertions(+), 2 deletions(-)
+ app/browsersettings.kcfg | 14 +++++++++++
+ app/qml/SettingsPage.qml | 48 ++++++++++++++++++++++++++++++++++++
+ app/qml/WebView.qml      | 53 ++++++++++++++++++++++++++++++++++++++--
+ 3 files changed, 113 insertions(+), 2 deletions(-)
 
 diff --git a/app/browsersettings.kcfg b/app/browsersettings.kcfg
 index f7945f5..6422c92 100644
@@ -45,19 +37,83 @@ index f7945f5..6422c92 100644
      <group name="Navigation">
          <entry name="PointerNavigation" type="Bool">
              <label>Start pages with the pointer instead of moving between links</label>
+diff --git a/app/qml/SettingsPage.qml b/app/qml/SettingsPage.qml
+index fed28e2..cb2071e 100644
+--- a/app/qml/SettingsPage.qml
++++ b/app/qml/SettingsPage.qml
+@@ -36,6 +36,13 @@ BigscreenUI.ScrollablePage {
+         { text: i18nc("@item:inlistbox page zoom, %1 is a percentage", "%1%", 200), value: 2 }
+     ]
+ 
++    readonly property var videoHeights: [
++        { text: i18nc("@item:inlistbox highest video quality", "No limit"), value: 0 },
++        { text: i18nc("@item:inlistbox highest video quality", "1080p"), value: 1080 },
++        { text: i18nc("@item:inlistbox highest video quality", "720p"), value: 720 },
++        { text: i18nc("@item:inlistbox highest video quality", "480p"), value: 480 }
++    ]
++
+     readonly property var pointerSpeeds: [
+         { text: i18nc("@item:inlistbox pointer speed", "Slow"), value: 2 },
+         { text: i18nc("@item:inlistbox pointer speed", "Normal"), value: 5 },
+@@ -137,6 +144,47 @@ BigscreenUI.ScrollablePage {
+             }
+         }
+ 
++        SectionHeading {
++            text: i18nc("@title:group", "Video")
++        }
++
++        BigscreenUI.SwitchDelegate {
++            Layout.fillWidth: true
++            text: i18nc("@option:check", "Prefer H.264 video")
++            description: i18nc("@info", "Asks sites for H.264 instead of AV1 or VP9, which take much more processing power to play")
++            icon.name: "video-x-generic"
++            checked: BrowserSettings.preferH264
++            onToggled: {
++                BrowserSettings.preferH264 = checked;
++                BrowserSettings.save();
++            }
++        }
++
++        BigscreenUI.ComboBoxDelegate {
++            Layout.fillWidth: true
++            text: i18nc("@label:listbox", "Highest video quality")
++            icon.name: "video-display"
++            model: root.videoHeights
++            textRole: "text"
++            valueRole: "value"
++            currentIndex: root.indexOf(root.videoHeights, BrowserSettings.maxVideoHeight)
++            onActivated: index => {
++                BrowserSettings.maxVideoHeight = root.videoHeights[index].value;
++                BrowserSettings.save();
++            }
++        }
++
++        BigscreenUI.SwitchDelegate {
++            Layout.fillWidth: true
++            text: i18nc("@option:check", "Limit video to 30 frames per second")
++            icon.name: "chronometer"
++            checked: BrowserSettings.maxVideoFrameRate > 0
++            onToggled: {
++                BrowserSettings.maxVideoFrameRate = checked ? 30 : 0;
++                BrowserSettings.save();
++            }
++        }
++
+         SectionHeading {
+             text: i18nc("@title:group", "Appearance")
+         }
 diff --git a/app/qml/WebView.qml b/app/qml/WebView.qml
-index 068824d..18e70b9 100644
+index 068824d..8093c2c 100644
 --- a/app/qml/WebView.qml
 +++ b/app/qml/WebView.qml
-@@ -73,7 +73,58 @@ WebEngineView {
+@@ -73,7 +73,56 @@ WebEngineView {
      settings.fullScreenSupportEnabled: true
      settings.playbackRequiresUserGesture: false
  
 -    userScripts.collection: [
-+    // Answers the page's media capability queries (MediaSource.isTypeSupported,
-+    // canPlayType, mediaCapabilities.decodingInfo) as "unsupported" for the
-+    // codecs and sizes the settings exclude, so sites pick a stream this device
-+    // can decode in time. Runs in the page's own world, before its scripts.
++    // Report the video formats the settings exclude as unsupported, so sites
++    // send a stream this device can decode in time
 +    readonly property string videoLimitsScript: {
 +        const limits = {
 +            blockCodecs: BrowserSettings.preferH264 ? "av01|vp09|vp9|vp8" : "",
@@ -109,7 +165,7 @@ index 068824d..18e70b9 100644
          {
              name: "QWebChannel",
              sourceUrl: "qrc:///qtwebchannel/qwebchannel.js", // Shipped with Qt WebChannel
-@@ -96,7 +147,7 @@ WebEngineView {
+@@ -96,7 +145,7 @@ WebEngineView {
                  (document.head || document.documentElement).appendChild(style);
              })()`
          }

@@ -1,12 +1,12 @@
 # LOCAL TEST on sheldonp (device-mainline-work notes/sheldonp/AURA-YOUTUBE-SMOOTH-2026-11-30.md):
-# Alpine's community/aura-browser 26.11.0 plus a video-limits patch, pkgrel 2 so it
+# Alpine's community/aura-browser 26.11.0 plus a video-limits patch, pkgrel 3 so it
 # replaces Alpine's r0. Not for upstream pmaports.
 # The group tag is just to easily find this APKBUILD by some scripts for automation
 # group=kde-other
 maintainer="team/kde <bribbers@disroot.org>"
 pkgname=aura-browser
 pkgver=26.11.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Browser for a fully immersed Big Screen experience allowing you to navigate the world wide web using just your remote control"
 url="https://invent.kde.org/plasma-bigscreen/aura-browser"
 # armhf blocked by qt6-qtdeclarative
@@ -47,5 +47,5 @@ package() {
 
 sha512sums="
 6c9c09077a199640e4b4f34b6ebbe551d5a73bd0cd78ae1ca9e76f89a93bba5d36901f02b364eeede8566c2db9a63a2a709b84aaac3ced3a9f9e35df8d3f36bc  aura-browser-26.11.0.tar.xz
-4568e5c7ce871693cbce3d76ed01dfb58c7b64b3c16922a195af84aeee60902a8d01f2abe53d7ca6535b3eabc16db6d7fe79714cf17c983d293749c0f77bcd41  0001-video-limits.patch
+85fcb010fe0665990e9eb8af26b7ad3cdb283dce73c4f4c4f87d8445f36805b146bf7afc2c8b9a5e0ed484ede7c5dc2ab6394892e2089d7ad91deb809cdb5fc5  0001-video-limits.patch
 "
