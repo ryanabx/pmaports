@@ -15,7 +15,7 @@
 maintainer="Ryan Brue <ryanbrue.dev@gmail.com>"
 pkgname=mesa
 pkgver=27.0.0_git20261120
-pkgrel=6
+pkgrel=8
 _commit="6ff9e9bf99326b479efc8042aa68cdb1af103d19"
 pkgdesc="Mesa DRI OpenGL library (amazon-sheldonp PowerVR test build)"
 url="https://www.mesa3d.org"
@@ -138,6 +138,7 @@ source="mesa-$_commit.tar.gz::https://gitlab.freedesktop.org/mesa/mesa/-/archive
 	0060-LOCAL-DEBUG-pvr-PVR_MEM_REPORT-seconds-prints-the-de.patch
 	0061-LOCAL-DEBUG-zink-ZINK_MEM_REPORT-seconds-prints-the-.patch
 	0062-zink-size-slabs-to-their-entries.patch
+	0063-LOCAL-TEST-egl-wayland-MESA_EGL_WL_MAX_BUFFERS-caps.patch
 	"
 builddir="$srcdir/mesa-$_commit"
 options="!check"
@@ -324,4 +325,5 @@ d4cf3e04c2eb9d92e219352d5e6cbb4cca0baa31531b81f53fae42790343e10eae37ed5ead89c0da
 766e5abaacae0dec1e227e69184ec3c1ef1fa7f2631eda362b13a0b65553bd4f00606e8c883d40da177926015d6bc45f7bbc62c703abadf5d0e643a957a52060  0060-LOCAL-DEBUG-pvr-PVR_MEM_REPORT-seconds-prints-the-de.patch
 6683493f2acece806089df3e78a1891b77cc476d70808f544ee34854bd6f2d57749f4869b58f8a6dbeddcb6c2153950d6cac3aa12575b3fec34863d0a9289bfb  0061-LOCAL-DEBUG-zink-ZINK_MEM_REPORT-seconds-prints-the-.patch
 f4cae28067adeaa1b5a9b1fba8d6216e178fd80be3f4891b4e78f9d579c28642afef54ce0ecb692a6d42930af6aa8e6e8f06f1357977b6bfd4a029e88dfb4bb2  0062-zink-size-slabs-to-their-entries.patch
+b12d5dec73e5a80e03f9994f5c862fcb7d52721957a972a86f89eebfb942f55e58371ce1d3773ae03951af3500a88b18b3a8e3695688b88c62157e906c808c84  0063-LOCAL-TEST-egl-wayland-MESA_EGL_WL_MAX_BUFFERS-caps.patch
 "

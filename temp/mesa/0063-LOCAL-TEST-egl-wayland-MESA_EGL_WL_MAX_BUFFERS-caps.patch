@@ -1,0 +1,49 @@
+From 3ac8ac4b497354d0d98043c3a5a354f51dff5a1e Mon Sep 17 00:00:00 2001
+From: Ryan Brue <ryanbrue.dev@gmail.com>
+Date: Tue, 1 Dec 2026 02:30:23 -0600
+Subject: [PATCH] LOCAL TEST: egl/wayland: MESA_EGL_WL_MAX_BUFFERS caps a
+ window's back buffers
+
+A memory experiment on the Fire TV Stick (1 GB, pinned GPU memory).
+EGL's Wayland platform allocates another 1080p buffer (7.9 MiB) whenever
+the compositor still holds every existing one, up to four; Aura's window
+had three to four. With the cap, wait_for_free_buffer() waits for a
+release instead.
+
+Generated-by: LLM
+---
+ src/egl/drivers/dri2/platform_wayland.c | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/src/egl/drivers/dri2/platform_wayland.c b/src/egl/drivers/dri2/platform_wayland.c
+index ae2b7ec0c18..8c0e8a6ea55 100644
+--- a/src/egl/drivers/dri2/platform_wayland.c
++++ b/src/egl/drivers/dri2/platform_wayland.c
+@@ -35,6 +35,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <unistd.h>
++#include "util/u_debug.h"
+ #include "util/libdrm.h"
+ #include "drm-uapi/drm_fourcc.h"
+ #include <sys/mman.h>
+@@ -1292,8 +1293,15 @@ wait_for_free_buffer(struct dri2_egl_display *dri2_dpy,
+    /* There might be a buffer release already queued that wasn't processed */
+    wl_display_dispatch_queue_pending(dri2_dpy->wl_dpy, dri2_surf->wl_queue);
+ 
++   /* LOCAL TEST: cap the window's buffers on a memory-starved device */
++   static int max_buffers = -1;
++   if (max_buffers < 0)
++      max_buffers = CLAMP(debug_get_num_option("MESA_EGL_WL_MAX_BUFFERS",
++                                                ARRAY_SIZE(dri2_surf->color_buffers)),
++                          2, ARRAY_SIZE(dri2_surf->color_buffers));
++
+    while (dri2_surf->back == NULL) {
+-      for (int i = 0; i < ARRAY_SIZE(dri2_surf->color_buffers); i++) {
++      for (int i = 0; i < max_buffers; i++) {
+          /* Get an unlocked buffer, preferably one with a dri_buffer
+           * already allocated and with minimum age.
+           */
+-- 
+2.56.1
+
