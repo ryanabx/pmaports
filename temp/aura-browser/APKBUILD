@@ -1,23 +1,25 @@
-# Has no release yet, will be moved to aports with the next KDE Plasma release where it will be included
-
+# LOCAL TEST on sheldonp (device-mainline-work notes/sheldonp/AURA-YOUTUBE-SMOOTH-2026-11-30.md):
+# Alpine's community/aura-browser 26.11.0 plus a video-limits patch, pkgrel 2 so it
+# replaces Alpine's r0. Not for upstream pmaports.
 # The group tag is just to easily find this APKBUILD by some scripts for automation
-# group=kde-plasma
+# group=kde-other
 maintainer="team/kde <bribbers@disroot.org>"
 pkgname=aura-browser
-pkgver=6.6.80_git20260307
-pkgrel=0
-_commit="64a02ef757a09420e08b875e4351cf680d2452b4"
+pkgver=26.11.0
+pkgrel=2
 pkgdesc="Browser for a fully immersed Big Screen experience allowing you to navigate the world wide web using just your remote control"
-url="https://invent.kde.org/plasma/aura-browser"
+url="https://invent.kde.org/plasma-bigscreen/aura-browser"
 # armhf blocked by qt6-qtdeclarative
 # armv7, x86, riscv64 and s390x blocked by qt6-qtwebengine
 arch="all !armhf !armv7 !x86 !riscv64 !s390x"
 license="BSD-2-Clause AND (GPL-2.0-only OR GPL-3.0-only) AND CC0-1.0"
+depends="bigscreen-ui"
 makedepends="
 	extra-cmake-modules
+	kcrash-dev
+	kdbusaddons-dev
 	ki18n-dev
 	kirigami-dev
-	openmp-dev
 	qt6-qtbase-dev
 	qt6-qtdeclarative-dev
 	qt6-qtmultimedia-dev
@@ -25,15 +27,11 @@ makedepends="
 	samurai
 	"
 subpackages="$pkgname-lang"
-case "$pkgver" in
-	*.90*) _rel=unstable;;
-	*) _rel=stable;;
-esac
-_repo_url="https://invent.kde.org/plasma/aura-browser.git"
-source="https://invent.kde.org/plasma/aura-browser/-/archive/$_commit/aura-browser-$_commit.tar.gz"
+_repo_url="https://invent.kde.org/plasma-bigscreen/aura-browser.git"
+source="https://download.kde.org/unstable/aura-browser/$pkgver/aura-browser-$pkgver.tar.xz
+	0001-video-limits.patch
+	"
 options="!check" # No tests
-
-builddir="$srcdir/aura-browser-$_commit"
 
 build() {
 	cmake -B build -G Ninja \
@@ -48,5 +46,6 @@ package() {
 }
 
 sha512sums="
-944ed41d171157edda30c22a0969db358cd2ce95e70e60f69686a3b5839ad4cba5f6f7c0214af3bcf6135d9607fff8aac9fc061c2217d048f178a2e143106cd2  aura-browser-64a02ef757a09420e08b875e4351cf680d2452b4.tar.gz
+6c9c09077a199640e4b4f34b6ebbe551d5a73bd0cd78ae1ca9e76f89a93bba5d36901f02b364eeede8566c2db9a63a2a709b84aaac3ced3a9f9e35df8d3f36bc  aura-browser-26.11.0.tar.xz
+4568e5c7ce871693cbce3d76ed01dfb58c7b64b3c16922a195af84aeee60902a8d01f2abe53d7ca6535b3eabc16db6d7fe79714cf17c983d293749c0f77bcd41  0001-video-limits.patch
 "

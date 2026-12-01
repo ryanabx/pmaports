@@ -1,0 +1,123 @@
+From 9c2fe6110a94fa9c0dec3c95ce5504f4fe11a872 Mon Sep 17 00:00:00 2001
+From: Ryan Brue <ryanbrue.dev@gmail.com>
+Date: Mon, 30 Nov 2026 22:34:30 -0600
+Subject: [PATCH] LOCAL TEST: settings to limit the video formats sites are
+ offered
+
+Settings in a new [Video] group, all off by default:
+
+- PreferH264: answer the page's media capability queries
+  (MediaSource.isTypeSupported, canPlayType, mediaCapabilities.decodingInfo)
+  as unsupported for AV1, VP9 and VP8, so sites send H.264, which costs far
+  less to decode in software.
+- MaxVideoHeight, MaxVideoFrameRate: the same for taller or faster video.
+
+Measured on a Fire TV Stick (4x A53, 1 GB) with YouTube's TV app
+(youtube.com/tv): device-mainline-work
+notes/sheldonp/AURA-YOUTUBE-SMOOTH-2026-11-30.md.
+---
+ app/browsersettings.kcfg | 14 ++++++++++
+ app/qml/WebView.qml      | 55 ++++++++++++++++++++++++++++++++++++++--
+ 2 files changed, 67 insertions(+), 2 deletions(-)
+
+diff --git a/app/browsersettings.kcfg b/app/browsersettings.kcfg
+index f7945f5..6422c92 100644
+--- a/app/browsersettings.kcfg
++++ b/app/browsersettings.kcfg
+@@ -28,6 +28,20 @@ SPDX-License-Identifier: CC0-1.0
+             <label>Tabs open when the browser last closed</label>
+         </entry>
+     </group>
++    <group name="Video">
++        <entry name="PreferH264" type="Bool">
++            <label>Tell sites that AV1 and VP9 video is unsupported, so they send H.264, which costs much less to decode in software</label>
++            <default>false</default>
++        </entry>
++        <entry name="MaxVideoHeight" type="Int">
++            <label>Tell sites that video taller than this is unsupported; 0 is no limit</label>
++            <default>0</default>
++        </entry>
++        <entry name="MaxVideoFrameRate" type="Int">
++            <label>Tell sites that video faster than this many frames a second is unsupported; 0 is no limit</label>
++            <default>0</default>
++        </entry>
++    </group>
+     <group name="Navigation">
+         <entry name="PointerNavigation" type="Bool">
+             <label>Start pages with the pointer instead of moving between links</label>
+diff --git a/app/qml/WebView.qml b/app/qml/WebView.qml
+index 068824d..18e70b9 100644
+--- a/app/qml/WebView.qml
++++ b/app/qml/WebView.qml
+@@ -73,7 +73,58 @@ WebEngineView {
+     settings.fullScreenSupportEnabled: true
+     settings.playbackRequiresUserGesture: false
+ 
+-    userScripts.collection: [
++    // Answers the page's media capability queries (MediaSource.isTypeSupported,
++    // canPlayType, mediaCapabilities.decodingInfo) as "unsupported" for the
++    // codecs and sizes the settings exclude, so sites pick a stream this device
++    // can decode in time. Runs in the page's own world, before its scripts.
++    readonly property string videoLimitsScript: {
++        const limits = {
++            blockCodecs: BrowserSettings.preferH264 ? "av01|vp09|vp9|vp8" : "",
++            maxHeight: BrowserSettings.maxVideoHeight,
++            maxFrameRate: BrowserSettings.maxVideoFrameRate
++        };
++        if (!limits.blockCodecs && limits.maxHeight <= 0 && limits.maxFrameRate <= 0) {
++            return "";
++        }
++        return `(function (limits) {
++            const codecs = limits.blockCodecs ? new RegExp(limits.blockCodecs, "i") : null;
++            const param = (type, key) => {
++                const match = new RegExp(key + "=([0-9]+)").exec(type);
++                return match ? Number(match[1]) : 0;
++            };
++            const excluded = (type, height, frameRate) => (codecs !== null && codecs.test(type))
++                || (limits.maxHeight > 0 && height > limits.maxHeight)
++                || (limits.maxFrameRate > 0 && frameRate > limits.maxFrameRate);
++            const excludedType = type => excluded(type, param(type, "height"), param(type, "framerate"));
++            if (window.MediaSource) {
++                const isTypeSupported = MediaSource.isTypeSupported.bind(MediaSource);
++                MediaSource.isTypeSupported = type => !excludedType(type) && isTypeSupported(type);
++            }
++            const canPlayType = HTMLMediaElement.prototype.canPlayType;
++            HTMLMediaElement.prototype.canPlayType = function (type) {
++                return excludedType(type) ? "" : canPlayType.call(this, type);
++            };
++            const capabilities = navigator.mediaCapabilities;
++            if (capabilities) {
++                const decodingInfo = capabilities.decodingInfo.bind(capabilities);
++                capabilities.decodingInfo = config => {
++                    const video = config && config.video;
++                    if (video && excluded(video.contentType || "", video.height || 0, video.framerate || 0)) {
++                        return Promise.resolve({ supported: false, smooth: false, powerEfficient: false });
++                    }
++                    return decodingInfo(config);
++                };
++            }
++        })(${JSON.stringify(limits)});`;
++    }
++
++    userScripts.collection: (videoLimitsScript ? [{
++            name: "VideoLimits",
++            injectionPoint: WebEngineScript.DocumentCreation,
++            worldId: WebEngineScript.MainWorld,
++            runsOnSubFrames: true,
++            sourceCode: videoLimitsScript
++        }] : []).concat([
+         {
+             name: "QWebChannel",
+             sourceUrl: "qrc:///qtwebchannel/qwebchannel.js", // Shipped with Qt WebChannel
+@@ -96,7 +147,7 @@ WebEngineView {
+                 (document.head || document.documentElement).appendChild(style);
+             })()`
+         }
+-    ]
++    ])
+ 
+     onCurrentChanged: {
+         if (current && url.toString().length === 0 && initialUrl.toString().length > 0) {
+-- 
+2.56.1
+
