@@ -1,0 +1,216 @@
+From bd8012cbd20297e473ab4c59257a60e66f1a49ae Mon Sep 17 00:00:00 2001
+From: Ryan Brue <ryanbrue.dev@gmail.com>
+Date: Wed, 2 Dec 2026 12:59:56 -0600
+Subject: [PATCH] gl: import and detile NV12_16L32S with one tile per texture
+ row
+
+The tiled semi-planar shader finds each texel by turning the pixel's
+offset in the plane into a row and a column of the plane-shaped
+texture, which needs a division by the width. Import and upload
+NV12_16L32S planes with one tile per texture row instead (luma 512 x
+n_tiles R8, chroma 128 x n_tiles RG8, the chroma tile under a luma
+tile having the same index), so the shader needs only shifts and
+masks. Frames with more tiles than 8192 keep the plane-shaped
+textures and the old shader.
+
+Measured on a PowerVR GE8300 (Mesa zink on pvr), 1920x1088: 25.7 ms
+of GPU time per frame before, 19.1 ms after; both give the same image
+as a CPU detile at every pixel, there and on an Intel Xe GPU
+(device-mainline-work devices/sheldonp/scratch/
+video-display-2026-12-02/detile-rows-check.py).
+
+LOCAL (sheldonp): not for sending from here; GStreamer's AGENTS.md bans
+agent-written MRs, commit messages and review replies.
+---
+ gst-libs/gst/gl/egl/gsteglimage.c    | 25 ++++++++++++++-----
+ gst-libs/gst/gl/gstglcolorconvert.c  | 37 +++++++++++++++++++++++++---
+ gst-libs/gst/gl/gstglmemory.c        |  7 ++++++
+ gst-libs/gst/gl/gstglutils_private.h | 24 ++++++++++++++++++
+ 4 files changed, 84 insertions(+), 9 deletions(-)
+
+diff --git a/gst-libs/gst/gl/egl/gsteglimage.c b/gst-libs/gst/gl/egl/gsteglimage.c
+index de71fa62e4..e29181554d 100644
+--- a/gst-libs/gst/gl/egl/gsteglimage.c
++++ b/gst-libs/gst/gl/egl/gsteglimage.c
+@@ -49,6 +49,7 @@
+ #include "gst/gl/egl/gstegl.h"
+ #include "gst/gl/egl/gstglcontext_egl_private.h"
+ #include "gst/gl/egl/gstgldisplay_egl.h"
++#include "gst/gl/gstglutils_private.h"
+ 
+ #if GST_GL_HAVE_DMABUF
+ #include <gst/allocators/gstdmabuf.h>
+@@ -679,18 +680,30 @@ gst_egl_image_from_dmabuf (GstGLContext * context,
+   with_modifiers = gst_gl_context_check_feature (context,
+       "EGL_EXT_image_dma_buf_import_modifiers");
+ 
+-  attribs[atti++] = EGL_WIDTH;
+-  attribs[atti++] = GST_VIDEO_INFO_COMP_WIDTH (in_info, comp[0]);
+-  attribs[atti++] = EGL_HEIGHT;
+-  attribs[atti++] = GST_VIDEO_INFO_COMP_HEIGHT (in_info, comp[0]);
++  if (gst_gl_tile_rows (in_info)) {
++    guint tile_size = GST_VIDEO_FORMAT_INFO_TILE_SIZE (in_info->finfo, plane);
++
++    attribs[atti++] = EGL_WIDTH;
++    attribs[atti++] = tile_size /
++        GST_VIDEO_FORMAT_INFO_PSTRIDE (in_info->finfo, comp[0]);
++    attribs[atti++] = EGL_HEIGHT;
++    attribs[atti++] = gst_gl_tile_rows_n_tiles (in_info, plane);
++    attribs[atti++] = EGL_DMA_BUF_PLANE0_PITCH_EXT;
++    attribs[atti++] = tile_size;
++  } else {
++    attribs[atti++] = EGL_WIDTH;
++    attribs[atti++] = GST_VIDEO_INFO_COMP_WIDTH (in_info, comp[0]);
++    attribs[atti++] = EGL_HEIGHT;
++    attribs[atti++] = GST_VIDEO_INFO_COMP_HEIGHT (in_info, comp[0]);
++    attribs[atti++] = EGL_DMA_BUF_PLANE0_PITCH_EXT;
++    attribs[atti++] = get_egl_stride (in_info, plane);
++  }
+   attribs[atti++] = EGL_LINUX_DRM_FOURCC_EXT;
+   attribs[atti++] = fourcc;
+   attribs[atti++] = EGL_DMA_BUF_PLANE0_FD_EXT;
+   attribs[atti++] = dmabuf;
+   attribs[atti++] = EGL_DMA_BUF_PLANE0_OFFSET_EXT;
+   attribs[atti++] = offset;
+-  attribs[atti++] = EGL_DMA_BUF_PLANE0_PITCH_EXT;
+-  attribs[atti++] = get_egl_stride (in_info, plane);
+ 
+   if (with_modifiers) {
+     attribs[atti++] = EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT;
+diff --git a/gst-libs/gst/gl/gstglcolorconvert.c b/gst-libs/gst/gl/gstglcolorconvert.c
+index 27d226a840..2a1324e094 100644
+--- a/gst-libs/gst/gl/gstglcolorconvert.c
++++ b/gst-libs/gst/gl/gstglcolorconvert.c
+@@ -30,6 +30,7 @@
+ #include "gl.h"
+ #include "gstglfuncs.h"
+ #include "gstglsl_private.h"
++#include "gstglutils_private.h"
+ 
+ /**
+  * SECTION:gstglcolorconvert
+@@ -475,6 +476,29 @@ static const struct shader_templ templ_TILED_SEMI_PLANAR_to_RGB =
+     GST_GL_TEXTURE_TARGET_2D
+   };
+ 
++/* NV12_16L32S with one tile per texture row (gst_gl_tile_rows()): a 16x32
++ * luma tile is one 512-texel row, and the 8x16 RG chroma tile covering it
++ * one 128-texel row with the same index. */
++static const gchar templ_TILE_ROWS_16L32S_to_RGB_BODY[] =
++    "  vec4 yuva;\n"
++    "\n"
++    "  ivec2 coord = ivec2(gl_FragCoord.xy);\n"
++    "  int tile = (coord.y >> 5) * (int(width) >> 4) + (coord.x >> 4);\n"
++    "  ivec2 delta = coord & ivec2(15, 31);\n"
++    "  yuva.x = texelFetch(Ytex, ivec2((delta.y << 4) | delta.x, tile), 0).r;\n"
++    "  yuva.yz = texelFetch(UVtex, ivec2(((delta.y >> 1) << 3) | (delta.x >> 1), tile), 0).%c%c;\n"
++    "  yuva.a = 1.0;\n"
++    "\n"
++    "  vec4 rgba = color_matrix_apply(yuva, to_RGB_matrix);\n"
++    "  gl_FragColor = swizzle(rgba, output_swizzle);\n";
++
++static const struct shader_templ templ_TILE_ROWS_to_RGB =
++  { NULL,
++    DEFAULT_UNIFORMS YUV_TO_RGB_COEFFICIENTS "uniform sampler2D Ytex, UVtex;\n",
++    { glsl_func_swizzle, glsl_func_color_matrix, NULL, },
++    GST_GL_TEXTURE_TARGET_2D
++  };
++
+   /* RGB to NV12/NV21/NV16/NV61 conversion */
+   /* NV12/NV16: u, v
+      NV21/NV61: v, u */
+@@ -2603,9 +2627,16 @@ _YUV_to_RGB (GstGLColorConvert * convert)
+         char val2 =
+             convert->priv->in_tex_formats[1] ==
+             GST_GL_LUMINANCE_ALPHA ? 'a' : 'g';
+-        info->templ = &templ_TILED_SEMI_PLANAR_to_RGB;
+-        info->frag_body = g_strdup_printf (templ_TILED_SEMI_PLANAR_to_RGB_BODY,
+-            16, 32, 8, 16, 'r', val2);
++        if (gst_gl_tile_rows (&convert->in_info)) {
++          info->templ = &templ_TILE_ROWS_to_RGB;
++          info->frag_body =
++              g_strdup_printf (templ_TILE_ROWS_16L32S_to_RGB_BODY, 'r', val2);
++        } else {
++          info->templ = &templ_TILED_SEMI_PLANAR_to_RGB;
++          info->frag_body =
++              g_strdup_printf (templ_TILED_SEMI_PLANAR_to_RGB_BODY, 16, 32, 8,
++              16, 'r', val2);
++        }
+         info->shader_tex_names[0] = "Ytex";
+         info->shader_tex_names[1] = "UVtex";
+         break;
+diff --git a/gst-libs/gst/gl/gstglmemory.c b/gst-libs/gst/gl/gstglmemory.c
+index eb8c462bc0..eafe027ed3 100644
+--- a/gst-libs/gst/gl/gstglmemory.c
++++ b/gst-libs/gst/gl/gstglmemory.c
+@@ -29,6 +29,7 @@
+ #include "gl.h"
+ #include "gstglcontext_private.h"
+ #include "gstglfuncs.h"
++#include "gstglutils_private.h"
+ 
+ /**
+  * SECTION:gstglmemory
+@@ -130,6 +131,9 @@ _get_plane_width (const GstVideoInfo * info, guint plane)
+ static inline guint
+ _get_plane_height (const GstVideoInfo * info, guint plane)
+ {
++  if (gst_gl_tile_rows (info))
++    return gst_gl_tile_rows_n_tiles (info, plane);
++
+   if (GST_VIDEO_FORMAT_INFO_IS_TILED (info->finfo)) {
+     guint tile_height;
+     gsize stride;
+@@ -159,6 +163,9 @@ _get_mem_stride (GstGLMemory * gl_mem)
+   if (!GST_VIDEO_FORMAT_INFO_IS_TILED (finfo))
+     return stride;
+ 
++  if (gst_gl_tile_rows (&gl_mem->info))
++    return GST_VIDEO_FORMAT_INFO_TILE_SIZE (finfo, gl_mem->plane);
++
+   return GST_VIDEO_TILE_X_TILES (stride) *
+       GST_VIDEO_FORMAT_INFO_TILE_STRIDE (finfo, gl_mem->plane);
+ }
+diff --git a/gst-libs/gst/gl/gstglutils_private.h b/gst-libs/gst/gl/gstglutils_private.h
+index 9bc652dcb9..4d64f0a0af 100644
+--- a/gst-libs/gst/gl/gstglutils_private.h
++++ b/gst-libs/gst/gl/gstglutils_private.h
+@@ -22,11 +22,35 @@
+ #define __GST_GL_UTILS_PRIVATE_H__
+ 
+ #include <gst/gl/gstgl_fwd.h>
++#include <gst/video/video.h>
+ 
+ G_BEGIN_DECLS
+ 
+ G_GNUC_INTERNAL gboolean gst_gl_run_query (GstElement * element, GstQuery * query, GstPadDirection direction);
+ 
++/* NV12_16L32S planes are imported and uploaded with one tile per texture
++ * row (luma 512 x n_tiles R8, chroma 128 x n_tiles RG8) when the tile count
++ * fits in a texture's height: the shader then needs no division to find a
++ * texel. 8192 is the largest texture size the drivers this was written for
++ * report; larger frames keep the plane-shaped textures. */
++#define GST_GL_TILE_ROWS_MAX 8192
++
++static inline guint
++gst_gl_tile_rows_n_tiles (const GstVideoInfo * info, guint plane)
++{
++  gsize stride = GST_VIDEO_INFO_PLANE_STRIDE (info, plane);
++
++  return GST_VIDEO_TILE_X_TILES (stride) * GST_VIDEO_TILE_Y_TILES (stride);
++}
++
++static inline gboolean
++gst_gl_tile_rows (const GstVideoInfo * info)
++{
++  return GST_VIDEO_INFO_FORMAT (info) == GST_VIDEO_FORMAT_NV12_16L32S
++      && gst_gl_tile_rows_n_tiles (info, 0) <= GST_GL_TILE_ROWS_MAX
++      && gst_gl_tile_rows_n_tiles (info, 1) == gst_gl_tile_rows_n_tiles (info, 0);
++}
++
+ G_END_DECLS
+ 
+ #endif /* __GST_GL_UTILS_H__ */
+-- 
+2.56.1
+
