@@ -1,0 +1,87 @@
+From 496487baca97cf231a91857bad4055c000a9dfc1 Mon Sep 17 00:00:00 2001
+From: Ryan Brue <ryanbrue.dev@gmail.com>
+Date: Tue, 1 Dec 2026 23:19:03 -0600
+Subject: [PATCH] glcolorconvert: detile without integer division
+
+The tiled semi-planar shader turned each pixel's offset in the plane
+into texture coordinates with an integer division and a float mod by
+the width. A row of tiles fills tile-height rows of the plane's
+texture, so only the offset inside that row needs dividing; do that in
+float arithmetic.
+
+Measured on a PowerVR GE8300 (Mesa zink on pvr), 1920x1088
+NV12_16L32S to RGBA: 62.3 ms of GPU time per frame before, 25.7 ms
+after; NV12_4L4 59.2 and 27.6 ms. Both give the same image as a CPU
+detile for both formats there. On an Intel Xe GPU the old shader got
+~0.13% of pixels wrong (the float mod misses exact multiples of the
+width, so texelFetch went out of range and returned 0) and the new one
+none (device-mainline-work devices/sheldonp/scratch/
+video-display-2026-12-02/detile-check.py).
+
+LOCAL (sheldonp): not for sending from here; GStreamer's AGENTS.md bans
+agent-written MRs, commit messages and review replies.
+---
+ gst-libs/gst/gl/gstglcolorconvert.c | 38 +++++++++++++----------------
+ 1 file changed, 17 insertions(+), 21 deletions(-)
+
+diff --git a/gst-libs/gst/gl/gstglcolorconvert.c b/gst-libs/gst/gl/gstglcolorconvert.c
+index 808572e84c..27d226a840 100644
+--- a/gst-libs/gst/gl/gstglcolorconvert.c
++++ b/gst-libs/gst/gl/gstglcolorconvert.c
+@@ -437,36 +437,32 @@ static const struct shader_templ templ_AV12_to_RGB =
+     GST_GL_TEXTURE_TARGET_2D
+   };
+ 
++/* A row of tiles fills dim.y rows of the plane's texture, so only the
++ * offset inside that row needs dividing by the width. Float arithmetic:
++ * integer division and modulo are slow on some GPUs. */
+ #define glsl_func_frag_to_tile \
+-    "ivec2 frag_to_tile(ivec2 tile_coord, ivec2 delta_coord, ivec2 dim, int width, int tiles_per_row, int need_offset) {\n" \
+-    "  int tile_size = (dim.x * dim.y);\n" \
+-    "  int tile_index = tile_coord.y * tiles_per_row + tile_coord.x;\n" \
+-    "  int linear_index = tile_index * tile_size + delta_coord.y * dim.x + delta_coord.x;\n" \
+-    "  linear_index += need_offset * tile_size / 2;\n" \
+-    "  return ivec2(int(mod(float(linear_index), float(width))), linear_index / width);\n" \
++    "ivec2 frag_to_tile(vec2 tile_coord, vec2 delta_coord, vec2 dim, float width, float need_offset) {\n" \
++    "  float tile_size = dim.x * dim.y;\n" \
++    "  float index = tile_coord.x * tile_size + need_offset * tile_size / 2.0 + delta_coord.y * dim.x + delta_coord.x;\n" \
++    "  float row = floor((index + 0.5) / width);\n" \
++    "  return ivec2(index - row * width, tile_coord.y * dim.y + row);\n" \
+     "}\n"
+ 
+ /* TILED semi-planar to RGB conversion */
+ static const gchar templ_TILED_SEMI_PLANAR_to_RGB_BODY[] =
+     "  vec4 yuva;\n"
+-    "  ivec2 texel;\n"
+     "\n"
+-    "  const ivec2 luma_dim = ivec2(%i, %i);\n"
+-    "  const ivec2 chroma_dim = ivec2(%i, %i);\n"
+-    "  const int fy = chroma_dim.y * 2 / luma_dim.y;\n"
++    "  const vec2 luma_dim = vec2(%i, %i);\n"
++    "  const vec2 chroma_dim = vec2(%i, %i);\n"
++    "  const float fy = chroma_dim.y * 2.0 / luma_dim.y;\n"
+     "\n"
+-    "  int iwidth = int(width);\n"
+-    "  int tiles_per_row = iwidth / luma_dim.x;\n"
++    "  vec2 coord = floor(gl_FragCoord.xy);\n"
++    "  vec2 tile_coord = floor(coord / luma_dim);\n"
++    "  vec2 delta_coord = coord - tile_coord * luma_dim;\n"
++    "  yuva.x = texelFetch(Ytex, frag_to_tile(tile_coord, delta_coord, luma_dim, width, 0.0), 0).r;\n"
+     "\n"
+-    "  ivec2 coord = ivec2(gl_FragCoord.xy);\n"
+-    "  ivec2 tile_coord = coord / luma_dim;\n"
+-    "  ivec2 delta_coord = ivec2(mod(vec2(coord), vec2(luma_dim)));\n" \
+-    "  texel = frag_to_tile(tile_coord, delta_coord, luma_dim, iwidth, tiles_per_row, 0);\n"
+-    "  yuva.x = texelFetch(Ytex, texel, 0).r;\n"
+-    "\n"
+-    "  ivec2 chroma_tcoord = ivec2(tile_coord.x, tile_coord.y / fy);\n"
+-    "  texel = frag_to_tile(chroma_tcoord, delta_coord / 2, chroma_dim, iwidth / 2, tiles_per_row, int(mod(float(tile_coord.y), float(fy))));\n"
+-    "  yuva.yz = texelFetch(UVtex, texel, 0).%c%c;\n"
++    "  vec2 chroma_tcoord = vec2(tile_coord.x, floor(tile_coord.y / fy));\n"
++    "  yuva.yz = texelFetch(UVtex, frag_to_tile(chroma_tcoord, floor(delta_coord / 2.0), chroma_dim, width / 2.0, tile_coord.y - chroma_tcoord.y * fy), 0).%c%c;\n"
+     "  yuva.a = 1.0;\n"
+     "\n"
+     "  vec4 rgba = color_matrix_apply(yuva, to_RGB_matrix);\n"
+-- 
+2.56.1
+

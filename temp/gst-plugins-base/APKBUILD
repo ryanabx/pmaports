@@ -1,10 +1,13 @@
 # LOCAL (sheldonp): Alpine's gst-plugins-base 1.28.7 plus a glcolorconvert
-# shader fix (0100) for tiled NV12 on Mesa; no LTO (qemu-user deadlock), no
-# tests. pkgrel 10 so it wins over Alpine's r0.
+# shader fix (0100) for tiled NV12 on Mesa and a faster tiled shader (0101,
+# 62 -> 26 ms per 1080p frame on the GE8300; GStreamer branch
+# sheldon/gl-tiled-nv12, device-mainline-work
+# notes/sheldonp/VIDEO-DISPLAY-2026-12-02.md); no LTO (qemu-user deadlock),
+# no tests. pkgrel 10+ so it wins over Alpine's r0.
 maintainer="team/alpine-desktop <achill@achill.org>"
 pkgname=gst-plugins-base
 pkgver=1.28.7
-pkgrel=10
+pkgrel=11
 # NOTE: Upgrade together with the whole GStreamer suite &
 # only to even-numbered versions (e.g. 1.18.x, 1.20.x)!
 pkgdesc="GStreamer streaming media framework base plug-ins"
@@ -41,6 +44,7 @@ makedepends="
 checkdepends="font-dejavu"
 source="https://gstreamer.freedesktop.org/src/gst-plugins-base/gst-plugins-base-$pkgver.tar.xz
 	0100-glcolorconvert-tile-offset-int.patch
+	0101-glcolorconvert-detile-without-integer-division.patch
 	"
 ldpath="/usr/lib/gstreamer-1.0"
 
@@ -102,4 +106,5 @@ doc() {
 sha512sums="
 f9ac8868970ff839d04bb6ea97b6e0eef98856637bc36c1afaa8785bfca371d9b7428db254a0007101b76791f872340f995d48077b8d35f446d3a81f0f046ed3  gst-plugins-base-1.28.7.tar.xz
 578baff4be33b3f6a03e0a73494a8dcaa95b5a53f51553219de130138677d66181c81a1e530c14c5f5e2948c79939e2d15e100aa34ec2f1a1d0d717f46210ea2  0100-glcolorconvert-tile-offset-int.patch
+40d3246a9acd713c7cf98865808ca5f1f32cab33cf54bbe4b1a36e03a2a8f4cf117fb202e7e12b860aa19deb71d3ab7a12df3b849c53b70df928167a0759d8f4  0101-glcolorconvert-detile-without-integer-division.patch
 "
