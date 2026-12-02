@@ -1,0 +1,128 @@
+From b8b710537cf3c0cb02da72f85b038caef0d234d3 Mon Sep 17 00:00:00 2001
+From: Ryan Brue <ryanbrue.dev@gmail.com>
+Date: Wed, 2 Dec 2026 13:45:44 -0600
+Subject: [PATCH] gl/egl: prefer an opaque 8-bit RGB config for Wayland windows
+
+Without a requested config, GstGL asks EGL for at least one bit of
+red, green, blue and alpha, and EGL sorts deeper colour first, so a
+Wayland window usually gets a 10-bit format with alpha (ABGR2101010
+with Mesa). A compositor has to blend such a surface and cannot scan
+it out on planes that only take XRGB8888/ARGB8888, and glimagesink
+never uses the alpha it gets.
+
+For a Wayland window surface with no requested config, pick the first
+matching config with exactly 8-bit RGB and no alpha, and fall back to
+the previous choice when there is none.
+
+Measured on a PowerVR GE8300 (MT8695, Mesa zink on pvr, KWin 6.8):
+full-screen glimagesink buffers are XR24 instead of AB30 and KWin
+scans them out directly (device-mainline-work
+notes/sheldonp/VIDEO-DISPLAY-2026-12-02.md, "12-02 night").
+
+LOCAL (sheldonp): not for sending from here; GStreamer's AGENTS.md bans
+agent-written MRs, commit messages and review replies.
+---
+ gst-libs/gst/gl/egl/gstglcontext_egl.c | 61 ++++++++++++++++++++++++--
+ 1 file changed, 58 insertions(+), 3 deletions(-)
+
+diff --git a/gst-libs/gst/gl/egl/gstglcontext_egl.c b/gst-libs/gst/gl/egl/gstglcontext_egl.c
+index 737cceb5bf..bb37aec23c 100644
+--- a/gst-libs/gst/gl/egl/gstglcontext_egl.c
++++ b/gst-libs/gst/gl/egl/gstglcontext_egl.c
+@@ -648,6 +648,43 @@ out:
+   g_free (configs);
+ }
+ 
++/* Pick the first config with exactly 8-bit RGB and no alpha among those
++ * matching @config_attrib. */
++static gboolean
++gst_gl_context_egl_choose_opaque_config (GstGLContextEGL * egl,
++    const EGLint * config_attrib)
++{
++  EGLDisplay dpy = egl->egl_display;
++  EGLConfig *configs;
++  EGLint i, n = 0;
++  gboolean ret = FALSE;
++
++  if (!eglChooseConfig (dpy, config_attrib, NULL, 0, &n) || n == 0)
++    return FALSE;
++
++  configs = g_new0 (EGLConfig, n);
++  if (!eglChooseConfig (dpy, config_attrib, configs, n, &n))
++    goto out;
++
++  for (i = 0; i < n; i++) {
++    EGLint r, g, b, a;
++
++    if (eglGetConfigAttrib (dpy, configs[i], EGL_RED_SIZE, &r)
++        && eglGetConfigAttrib (dpy, configs[i], EGL_GREEN_SIZE, &g)
++        && eglGetConfigAttrib (dpy, configs[i], EGL_BLUE_SIZE, &b)
++        && eglGetConfigAttrib (dpy, configs[i], EGL_ALPHA_SIZE, &a)
++        && r == 8 && g == 8 && b == 8 && a == 0) {
++      egl->egl_config = configs[i];
++      ret = TRUE;
++      break;
++    }
++  }
++
++out:
++  g_free (configs);
++  return ret;
++}
++
+ static gboolean
+ gst_gl_context_egl_choose_config (GstGLContextEGL * egl, GstGLAPI gl_api,
+     gint major, GError ** error)
+@@ -660,6 +697,7 @@ gst_gl_context_egl_choose_config (GstGLContextEGL * egl, GstGLAPI gl_api,
+   EGLBoolean ret = EGL_FALSE;
+   EGLint surface_type = EGL_WINDOW_BIT;
+   EGLint alpha_size = 1;
++  gboolean prefer_opaque = FALSE;
+   GstGLWindow *window;
+ 
+   window = gst_gl_context_get_window (GST_GL_CONTEXT (egl));
+@@ -669,6 +707,13 @@ gst_gl_context_egl_choose_config (GstGLContextEGL * egl, GstGLAPI gl_api,
+         "gl window has no output surface, use pixel buffer surfaces");
+     surface_type = EGL_PBUFFER_BIT;
+   }
++#if GST_GL_HAVE_WINDOW_WAYLAND
++  /* A Wayland compositor can only show a surface without blending, or
++   * scan it out directly, when its buffers have no alpha channel. */
++  if (surface_type == EGL_WINDOW_BIT && GST_IS_GL_WINDOW_WAYLAND_EGL (window)
++      && !egl->requested_config)
++    prefer_opaque = TRUE;
++#endif
+ 
+   if (window)
+     gst_object_unref (window);
+@@ -738,14 +783,24 @@ try_again:
+     config_attrib[i++] = EGL_BLUE_SIZE;
+     config_attrib[i++] = 1;
+     config_attrib[i++] = EGL_ALPHA_SIZE;
+-    config_attrib[i++] = alpha_size;
++    config_attrib[i++] = prefer_opaque ? 0 : alpha_size;
+   }
+ 
+   config_attrib[i++] = EGL_NONE;
+   g_assert (i <= n);
+ 
+-  ret = eglChooseConfig (egl->egl_display, config_attrib,
+-      &egl->egl_config, 1, &numConfigs);
++  if (prefer_opaque) {
++    prefer_opaque = FALSE;
++    if (!gst_gl_context_egl_choose_opaque_config (egl, config_attrib)) {
++      GST_TRACE_OBJECT (egl, "No opaque 8-bit RGB config, retrying");
++      goto try_again;
++    }
++    ret = EGL_TRUE;
++    numConfigs = 1;
++  } else {
++    ret = eglChooseConfig (egl->egl_display, config_attrib,
++        &egl->egl_config, 1, &numConfigs);
++  }
+ 
+   if (ret && numConfigs == 0) {
+     if (surface_type == EGL_PBUFFER_BIT) {
+-- 
+2.56.1
+
