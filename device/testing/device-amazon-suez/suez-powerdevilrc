@@ -1,0 +1,9 @@
+# Plasma's critical-battery level and action, as /etc/xdg defaults that a
+# user's own setting overrides. Fire OS powered off at 0 %; the default 5 %
+# comes 20-45 minutes earlier on this gauge, 1 % 10-20 minutes earlier (see
+# /etc/UPower/UPower.conf.d/60-suez-battery-levels.conf). Plasma's default
+# action here would be Sleep (hibernation is masked), and a sleeping tablet
+# never notices the pack running out, so power off (8, Shutdown) instead.
+[BatteryManagement]
+BatteryCriticalLevel=1
+BatteryCriticalAction=8
