@@ -1,9 +1,12 @@
 # LOCAL (sheldonp): Alpine's gst-plugins-bad 1.28.7 plus the MS21 mapping
-# for the MediaTek decoder (0100). pkgrel 10 so it wins over Alpine's r0.
+# for the MediaTek decoder (0100) and upstream e7ed7bcd73 (0101, in main
+# since 2026-11-12: v4l2slvp9dec keeps its buffers on a downstream
+# reconfigure instead of allocating 14 more each time, up to VB2's 32).
+# pkgrel 10+ so it wins over Alpine's r0.
 maintainer="team/alpine-desktop <achill@achill.org>"
 pkgname=gst-plugins-bad
 pkgver=1.28.7
-pkgrel=10
+pkgrel=11
 # NOTE: Upgrade together with the whole GStreamer suite &
 # only to even-numbered versions (e.g. 1.18.x, 1.20.x)!
 pkgdesc="GStreamer streaming media framework bad plug-ins"
@@ -85,6 +88,7 @@ source="
 	0001-jifmux-Make-copies-of-parsed-image-buffer-parts.patch
 	test-skip.patch
 	0100-v4l2codecs-ms21.patch
+	0101-v4l2codecs-vp9-keep-pool.patch
 	"
 ldpath="/usr/lib/gstreamer-1.0"
 
@@ -158,4 +162,5 @@ sha512sums="
 0c79d4cf065656dc8d783c5aa11c44e4ee35ab9930cc9f2bfb0ac990a73818aaa0aa6788b3ae9a7182a79427027facb490ee26fefad4db3ec39437d67a54b2fb  0001-jifmux-Make-copies-of-parsed-image-buffer-parts.patch
 5fc29049383f8b2158888fd1b6c1e89f027ca87552b437cd709597718c284d5c2e6c6526432f84eedcb216cfae1657b619d4172cf8fd8bdaa15c90740bae0316  test-skip.patch
 89ef7f659aa347f7a0c154decdaa976a2955855c73e456ae1e823cfde782be51c928d2d98d75b4a41dd04f7bf2b76a9178354e20dc7599f80de6b3ea23ec2b14  0100-v4l2codecs-ms21.patch
+c7ff306d1c1db33724f6a4a25928b25865aac3309072d38ffd0deb6dfcdcd59c64c24665c59a0134079324dca85a3f0deb2400612ac14357b5f05fd67ffe43e4  0101-v4l2codecs-vp9-keep-pool.patch
 "
