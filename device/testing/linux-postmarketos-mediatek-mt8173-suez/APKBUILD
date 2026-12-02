@@ -2,7 +2,7 @@
 maintainer="Ryan Brue <ryanbrue.dev@gmail.com>"
 pkgname=linux-postmarketos-mediatek-mt8173-suez
 pkgver=7.4.0_rc5
-pkgrel=1
+pkgrel=2
 pkgdesc="Mainline kernel fork for the Amazon Fire HD 10 (2017)"
 arch="aarch64"
 _carch="arm64"
@@ -104,7 +104,7 @@ _config="config-$_flavor.$arch"
 _author="ryanabx"
 _repository="linux"
 _branch="ryanabx/devices/amazon-suez"
-_commit="0c1528175d3e0b26c742d7d738de387ad632ecc8"
+_commit="bbf16d6cb7dae2ed23b5558a3c4e80795461a49c"
 source="
 	$pkgname-$_commit.tar.gz::https://github.com/$_author/$_repository/archive/$_commit.tar.gz
 	$_config
@@ -144,6 +144,6 @@ package() {
 }
 
 sha512sums="
-fbb4e730cf5eafb1b40e5185234855c2b0505ab78b77aab1a4557dc91d37b81b27c560a8fedcfdcdbdfb904864906d86b6451cb043ad052b8204848265ad45e2  linux-postmarketos-mediatek-mt8173-suez-0c1528175d3e0b26c742d7d738de387ad632ecc8.tar.gz
+a2972879e228b2ab5b89b0d1c194b0c1a24281850c1afb57fe5cfe385f1aada8f5f9a0d63881716ca6d601549a3a00b5a861230254c782a632b08a41a1fe832a  linux-postmarketos-mediatek-mt8173-suez-bbf16d6cb7dae2ed23b5558a3c4e80795461a49c.tar.gz
 9f87b37b68b2d52b38a12bd45a97b1bc7acd5fa368cdc2ad59a96ad5bba7f5e55c19dded2690f12c827ec3928d9e812b9e35848312353ccc603641aaa0a85df5  config-postmarketos-mediatek-mt8173-suez.aarch64
 "
