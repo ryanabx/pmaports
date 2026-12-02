@@ -1,0 +1,44 @@
+From 7a080d107bd702393a0d6f5ffa37bd76fef550cb Mon Sep 17 00:00:00 2001
+From: Ryan Brue <ryanbrue.dev@gmail.com>
+Date: Wed, 2 Dec 2026 14:07:18 -0600
+Subject: [PATCH] LOCAL: pvr: no index lookup on storage images
+
+write_storage_image() set index_lookup in a storage image's descriptor
+on cores without tpu_extended_integer_lookup, while pco gives image
+loads float non-normalised coordinates unless PCO_DEBUG=int_smp: the
+same mismatch as for buffer views (previous patch). The TPU took the
+float bits as integer coordinates, so imageLoad() from a 2D storage
+image read texel (0,0) right and every other texel wrong.
+
+Measured on a GE8300 (MT8695), vk-simg (device-mainline-work
+devices/sheldonp/scratch/video-display-2026-12-02/): 64x64, 300x200
+and 1920x1080, R32_UINT and R8G8B8A8_UNORM, optimal tiling: before, 1 of
+N texels loaded right; after, N of N. imageStore() was right before and
+after. Image atomics compute their address in the shader and do not use
+the bit.
+
+LOCAL (sheldonp): src/imagination declines LLM-written code; the
+finding goes to an issue, not this patch.
+
+Generated-by: LLM
+---
+ src/imagination/vulkan/pvr_arch_descriptor_set.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/src/imagination/vulkan/pvr_arch_descriptor_set.c b/src/imagination/vulkan/pvr_arch_descriptor_set.c
+index 94ec5b5ac15..2e7426bbd5a 100644
+--- a/src/imagination/vulkan/pvr_arch_descriptor_set.c
++++ b/src/imagination/vulkan/pvr_arch_descriptor_set.c
+@@ -242,7 +242,8 @@ write_storage_image(const struct pvr_descriptor_set *set,
+       image_view->image_state[is_cube ? PVR_TEXTURE_STATE_STORAGE
+                                       : PVR_TEXTURE_STATE_SAMPLE];
+ 
+-   if (!PVR_HAS_FEATURE(dev_info, tpu_extended_integer_lookup)) {
++   /* LOCAL: storage-image loads take float coordinates, as buffer views do. */
++   if (false && !PVR_HAS_FEATURE(dev_info, tpu_extended_integer_lookup)) {
+       struct ROGUE_TEXSTATE_STRIDE_IMAGE_WORD1 word1;
+       ROGUE_TEXSTATE_STRIDE_IMAGE_WORD1_unpack(&storage_image_desc.words[1],
+                                                &word1);
+-- 
+2.56.1
+

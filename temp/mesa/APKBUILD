@@ -15,7 +15,7 @@
 maintainer="Ryan Brue <ryanbrue.dev@gmail.com>"
 pkgname=mesa
 pkgver=27.0.0_git20261120
-pkgrel=10
+pkgrel=11
 _commit="6ff9e9bf99326b479efc8042aa68cdb1af103d19"
 pkgdesc="Mesa DRI OpenGL library (amazon-sheldonp PowerVR test build)"
 url="https://www.mesa3d.org"
@@ -140,6 +140,7 @@ source="mesa-$_commit.tar.gz::https://gitlab.freedesktop.org/mesa/mesa/-/archive
 	0062-zink-size-slabs-to-their-entries.patch
 	0063-LOCAL-TEST-egl-wayland-MESA_EGL_WL_MAX_BUFFERS-caps.patch
 	0064-LOCAL-pvr-no-index-lookup-on-buffer-views.patch
+	0065-LOCAL-pvr-no-index-lookup-on-storage-images.patch
 	"
 builddir="$srcdir/mesa-$_commit"
 options="!check"
@@ -328,4 +329,5 @@ d4cf3e04c2eb9d92e219352d5e6cbb4cca0baa31531b81f53fae42790343e10eae37ed5ead89c0da
 f4cae28067adeaa1b5a9b1fba8d6216e178fd80be3f4891b4e78f9d579c28642afef54ce0ecb692a6d42930af6aa8e6e8f06f1357977b6bfd4a029e88dfb4bb2  0062-zink-size-slabs-to-their-entries.patch
 b12d5dec73e5a80e03f9994f5c862fcb7d52721957a972a86f89eebfb942f55e58371ce1d3773ae03951af3500a88b18b3a8e3695688b88c62157e906c808c84  0063-LOCAL-TEST-egl-wayland-MESA_EGL_WL_MAX_BUFFERS-caps.patch
 f20c5c3a39c23b8aeb526f6c5a1d9c7fa17206cd7764ba057d89af2964a6e53b3749dc1e3c2472c4641532564b9cbe3ca57cca185a500a128970abc479d84b6f  0064-LOCAL-pvr-no-index-lookup-on-buffer-views.patch
+3cf0c61f4f0b6a7ee97cc525b2e90843c2fb5e10b9b8a703066769cdb7a132d9d636fdc92583e131e512d7f4d29557c4857756823cca058f10f9cc017a1a36eb  0065-LOCAL-pvr-no-index-lookup-on-storage-images.patch
 "
