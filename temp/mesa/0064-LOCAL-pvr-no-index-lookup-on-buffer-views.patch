@@ -1,0 +1,64 @@
+From e23e68a70aaa85af2b7d709bda51195d256d2e80 Mon Sep 17 00:00:00 2001
+From: Ryan Brue <ryanbrue.dev@gmail.com>
+Date: Wed, 2 Dec 2026 13:24:21 -0600
+Subject: [PATCH] LOCAL: pvr: no index lookup on buffer views
+
+pco lowers a buffer fetch to a 2D fetch at (i % 8192, i / 8192) and,
+unless PCO_DEBUG=int_smp, gives the sampler float non-normalised
+coordinates. On cores without tpu_extended_integer_lookup the buffer
+view's texture state had index_lookup set (at creation and again when
+written to a texel-buffer descriptor), and the TPU took the float bits
+as an integer coordinate: element 0 (0.0f) read right and every other
+element read as zero. Under zink this broke every GL PBO transfer.
+
+Measured on a GE8300 (MT8695), vk-tbo (device-mainline-work
+devices/sheldonp/scratch/video-display-2026-12-02/): uniform and storage
+texel buffers, R8, R8G8, R8G8B8A8, R32, R32G32B32A32, up to 20000
+elements, view offsets up to 76800: before, 1 of N texels right; after,
+N of N. GL through zink: PBO upload and readback now match llvmpipe.
+
+LOCAL (sheldonp): src/imagination declines LLM-written code; the
+finding goes to an issue, not this patch.
+
+Generated-by: LLM
+---
+ src/imagination/vulkan/pvr_arch_descriptor_set.c | 3 ++-
+ src/imagination/vulkan/pvr_arch_image.c          | 8 +++++++-
+ 2 files changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/src/imagination/vulkan/pvr_arch_descriptor_set.c b/src/imagination/vulkan/pvr_arch_descriptor_set.c
+index a0c1b80d4c5..94ec5b5ac15 100644
+--- a/src/imagination/vulkan/pvr_arch_descriptor_set.c
++++ b/src/imagination/vulkan/pvr_arch_descriptor_set.c
+@@ -274,7 +274,8 @@ write_buffer_view(const struct pvr_descriptor_set *set,
+    VK_FROM_HANDLE(pvr_buffer_view, buffer_view, _buffer_view);
+    struct pvr_image_descriptor buffer_view_state = buffer_view->image_state;
+ 
+-   if (is_texel_buffer &&
++   /* LOCAL: buffer views take float coordinates (pvr_arch_CreateBufferView). */
++   if (false && is_texel_buffer &&
+        !PVR_HAS_FEATURE(dev_info, tpu_extended_integer_lookup)) {
+       struct ROGUE_TEXSTATE_STRIDE_IMAGE_WORD1 word1;
+       ROGUE_TEXSTATE_STRIDE_IMAGE_WORD1_unpack(&buffer_view_state.words[1],
+diff --git a/src/imagination/vulkan/pvr_arch_image.c b/src/imagination/vulkan/pvr_arch_image.c
+index a757c326dce..9146db11b27 100644
+--- a/src/imagination/vulkan/pvr_arch_image.c
++++ b/src/imagination/vulkan/pvr_arch_image.c
+@@ -323,7 +323,13 @@ PVR_PER_ARCH(CreateBufferView)(VkDevice _device,
+    info.type = VK_IMAGE_VIEW_TYPE_2D;
+    info.tex_state_type = PVR_TEXTURE_STATE_SAMPLE;
+    info.format = bview->vk.format;
+-   info.flags = PVR_TEXFLAGS_INDEX_LOOKUP;
++   /* LOCAL: no index lookup. pco fetches from buffer views with float
++    * non-normalised coordinates (x % 8192, x / 8192) unless
++    * PCO_DEBUG=int_smp, and with index_lookup set (cores without
++    * tpu_extended_integer_lookup) the TPU took those as integers: only
++    * element 0 (0.0f) read back, every other element read as zero.
++    */
++   info.flags = 0;
+    info.aspect_mask = VK_IMAGE_ASPECT_COLOR_BIT;
+    info.buffer_elems = bview->vk.elements;
+ 
+-- 
+2.56.1
+
