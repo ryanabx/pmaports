@@ -15,7 +15,7 @@
 maintainer="Ryan Brue <ryanbrue.dev@gmail.com>"
 pkgname=mesa
 pkgver=27.0.0_git20261120
-pkgrel=8
+pkgrel=9
 _commit="6ff9e9bf99326b479efc8042aa68cdb1af103d19"
 pkgdesc="Mesa DRI OpenGL library (amazon-sheldonp PowerVR test build)"
 url="https://www.mesa3d.org"
@@ -297,7 +297,7 @@ c83e750231f69b35545734024c4c47985589eed3b171cd258e258e9ed9c06a651ea4f936175297c4
 78eb1e7da26e637dded557fa4e4abc8455710d8f170f1fc76ae816e2ee074c17c036fe7b18a0bed7b646d0c49ed00adf714b1a72979bcd32001edb740b875d44  0032-PROTOTYPE-pvr-one-clip-rectangle-per-transfer-pass.patch
 223e19a000b14277c0e602dcf0982076319514752580bdc7aeaeff49a1a6ce3737569d33a8aecb3594b23284909669b2c132f5502ae084fd1862aa7e955c66c7  0033-PROTOTYPE-pco-leave-the-default-preamble-off-for-com.patch
 773db96dd47aa39b83ecbf4414dd51d3d15ae02dde3b19ce09c4c47041734fae440feb200aeff2ceb9e8e9963c817321021ec6c9ac30918a7f81458ac8b325f7  0034-LOCAL-zink-free-expired-cached-BOs-once-per-frame.patch
-db43bdf14acd9953871a884b7eecb4b0a0761b9fed9c3a3a62f6176f7ee23793d42de74490c14f809d4f8b348bfb03908417cbb907824d78c0e472ddb58a324e  0035-LOCAL-pvr-no-CPU-wait-for-every-earlier-job-at-each-.patch
+1a27f85d882ce6bed9b4da90e7d0c386a8f659087493308b0b484bbc14b2f77629dfa0977896a4f6fbb6295142a5aeb3a3300468b9fe88e0d2e24a441edacbbc  0035-LOCAL-pvr-no-CPU-wait-for-every-earlier-job-at-each-.patch
 88fbc703647de26bb4ea592eef9832785b066c3961011985c7201e69822274982f07d65c99d764afde51c8c5e892e55b097a41835e5f9e2a8a268faaec565a6d  0036-PROTOTYPE-pco-keep-the-helper-test-for-multisampled-.patch
 ed521a5e829739dd307462883388a904b6c6c697e282571b62f971da2e9030ca523de4f24fbe56e0592c4151e550669f7798e0545d4a9159e2e58afff27d368f  0037-LOCAL-pvr-a-zero-texture-for-null-sampled-images-no-.patch
 a7238c0a64f1dc7e0707fd9bc4f4702082f535c5fe1680f2d9e0dbca8c47da73d69c7cb06e312413b8944ef84af4a317d604c44f8248e8e197fe62fac3e57568  0038-LOCAL-pvr-sample-2D-textures-as-2D-unless-sampler2DV.patch
