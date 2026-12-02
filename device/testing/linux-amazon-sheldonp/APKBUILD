@@ -3,7 +3,7 @@
 maintainer="Ryan Brue <ryanbrue.dev@gmail.com>"
 pkgname=linux-amazon-sheldonp
 pkgver=7.4_rc5
-pkgrel=0
+pkgrel=1
 pkgdesc="Amazon Fire TV Stick 3rd Gen mainline kernel fork"
 arch="aarch64"
 _carch="arm64"
@@ -32,7 +32,7 @@ makedepends="
 "
 
 # There is no release tarball: build from the device branch with
-# pmbootstrap build --src (ryanabx/devices/amazon-sheldon, on v7.4-rc3).
+# pmbootstrap build --src (ryanabx/devices/amazon-sheldon, on v7.4-rc5).
 _config="config-$_flavor.$arch"
 _tramp="
 	trampoline64xz.S
