@@ -1,16 +1,16 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Ryan Brue <ryanbrue.dev@gmail.com>
 Date: Wed, 11 Nov 2026 15:17:30 -0600
-Subject: [PATCH 35/40] LOCAL: pvr: no CPU wait for every earlier job at each
+Subject: [PATCH] LOCAL: pvr: no CPU wait for every earlier job at each
  submission (PVR_SUBMIT_CPU_WAIT=1 restores it)
 
 Generated-by: LLM
 ---
- src/imagination/vulkan/pvr_arch_queue.c | 21 +++++++++++++++++++++
- 1 file changed, 21 insertions(+)
+ src/imagination/vulkan/pvr_arch_queue.c | 38 +++++++++++++++++++++++--
+ 1 file changed, 36 insertions(+), 2 deletions(-)
 
 diff --git a/src/imagination/vulkan/pvr_arch_queue.c b/src/imagination/vulkan/pvr_arch_queue.c
-index cb6203eade7..6cfb1e3a50f 100644
+index cb6203eade7..3e1d7863f40 100644
 --- a/src/imagination/vulkan/pvr_arch_queue.c
 +++ b/src/imagination/vulkan/pvr_arch_queue.c
 @@ -52,6 +52,7 @@
@@ -21,7 +21,7 @@ index cb6203eade7..6cfb1e3a50f 100644
  #include "vk_alloc.h"
  #include "vk_fence.h"
  #include "vk_log.h"
-@@ -904,6 +905,26 @@ static VkResult pvr_clear_last_submits_syncs(struct pvr_queue *queue)
+@@ -904,6 +905,22 @@ static VkResult pvr_clear_last_submits_syncs(struct pvr_queue *queue)
     uint32_t wait_count = 0;
     VkResult result;
  
@@ -30,21 +30,68 @@ index cb6203eade7..6cfb1e3a50f 100644
 +    * ~4 ms of driver CPU a frame never overlapped ~9 ms of GPU at 1080p).
 +    * Keep last_job_signal_sync instead: jobs of one type run in order, so
 +    * the next submission's barriers and signals wait on the previous
-+    * submission's last jobs on the GPU. Waits not consumed by the previous
-+    * submission belong to it and are dropped (the kernel took their fences
-+    * at submit). PVR_SUBMIT_CPU_WAIT=1 restores the old behaviour.
++    * submission's last jobs on the GPU. Keep next_job_wait_sync too: a
++    * barrier at the end of a submission (zink's upload copy, then
++    * TRANSFER -> VERTEX_INPUT) leaves the wait for the next job of the dst
++    * type there, and that job may be in the next submission. Dropping it
++    * let the vertex fetch run before the copy finished (garbage geometry
++    * for a frame, notes/sheldonp/SETTINGS-GLITCH-2026-12-01.md).
++    * PVR_SUBMIT_CPU_WAIT=1 restores the old behaviour.
 +    */
-+   if (!debug_get_bool_option("PVR_SUBMIT_CPU_WAIT", false)) {
-+      for (uint32_t i = 0; i < PVR_JOB_TYPE_MAX; i++) {
-+         if (queue->next_job_wait_sync[i]) {
-+            vk_sync_destroy(&queue->device->vk, queue->next_job_wait_sync[i]);
-+            queue->next_job_wait_sync[i] = NULL;
-+         }
-+      }
-+
++   if (!debug_get_bool_option("PVR_SUBMIT_CPU_WAIT", false))
 +      return VK_SUCCESS;
-+   }
 +
     for (uint32_t i = 0; i < PVR_JOB_TYPE_MAX; i++) {
        if (queue->next_job_wait_sync[i]) {
           waits[wait_count++] = (struct vk_sync_wait){
+@@ -995,7 +1012,8 @@ static VkResult pvr_process_queue_waits(struct pvr_queue *queue,
+    struct pvr_device *device = queue->device;
+    VkResult result;
+ 
+-   STACK_ARRAY(struct vk_sync_wait, stage_waits, wait_count);
++   /* LOCAL: + 1 for a wait carried over from the previous submission. */
++   STACK_ARRAY(struct vk_sync_wait, stage_waits, wait_count + 1);
+    if (!stage_waits)
+       return vk_error(queue, VK_ERROR_OUT_OF_HOST_MEMORY);
+ 
+@@ -1019,13 +1037,27 @@ static VkResult pvr_process_queue_waits(struct pvr_queue *queue,
+       if (!stage_wait_count)
+          continue;
+ 
++      /* LOCAL: a wait carried over from the previous submission (see
++       * pvr_clear_last_submits_syncs()) is merged, not overwritten.
++       */
++      struct vk_sync *carried = queue->next_job_wait_sync[i];
++      if (carried) {
++         stage_waits[stage_wait_count++] = (struct vk_sync_wait){
++            .sync = carried,
++            .stage_mask = ~(VkPipelineStageFlags2)0,
++            .wait_value = 0,
++         };
++      }
++
+       result = vk_sync_create(&device->vk,
+                               &device->pdevice->ws->syncobj_type,
+                               0U,
+                               0UL,
+                               &queue->next_job_wait_sync[i]);
+-      if (result != VK_SUCCESS)
++      if (result != VK_SUCCESS) {
++         queue->next_job_wait_sync[i] = carried;
+          goto err_free_waits;
++      }
+ 
+       next_job_wait_signal_sync = (struct vk_sync_signal){
+          .sync = queue->next_job_wait_sync[i],
+@@ -1037,6 +1069,8 @@ static VkResult pvr_process_queue_waits(struct pvr_queue *queue,
+                                                 stage_waits,
+                                                 stage_wait_count,
+                                                 &next_job_wait_signal_sync);
++      if (carried)
++         vk_sync_destroy(&device->vk, carried);
+       if (result != VK_SUCCESS)
+          goto err_free_waits;
+    }
+-- 
+2.56.1
+
