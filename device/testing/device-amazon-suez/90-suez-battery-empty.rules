@@ -1,0 +1,12 @@
+# Power off when the fuel gauge reaches 0 % on battery, as Fire OS did
+# (Android's BatteryService shuts down at level 0 when not powered). The
+# gauge reports 0 % only at its averaged 3.4 V cut-off, so this is where the
+# pack is empty, not a guess from the count. UPower and Plasma cannot act
+# there: they see 0 % as an unknown percentage and take charge_now /
+# charge_full instead, and the gauge's charge_now never goes below 1 %
+# (device-mainline-work notes/GAUGE-FIREOS-PARITY-2026-12-02.md). Both
+# warn at 1 % instead (60-suez-battery-levels.conf, /etc/xdg/powerdevilrc).
+ACTION=="change", SUBSYSTEM=="power_supply", KERNEL=="mt6397-battery", \
+	ENV{POWER_SUPPLY_CAPACITY}=="0", ENV{POWER_SUPPLY_STATUS}=="Discharging", \
+	RUN+="/usr/bin/logger -t suez-battery-empty 'battery at 0 % with no charger: powering off'", \
+	RUN+="/usr/bin/systemctl --no-block poweroff"

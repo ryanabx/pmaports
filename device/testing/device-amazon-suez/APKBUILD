@@ -3,7 +3,7 @@ maintainer="Ryan Brue <ryanbrue.dev@gmail.com>"
 pkgname=device-amazon-suez
 pkgdesc="Amazon Fire HD 10 (2017)"
 pkgver=5
-pkgrel=20
+pkgrel=21
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -38,6 +38,7 @@ source="
 	52-qsg-atlas.conf
 	60-suez-battery-levels.conf
 	61-powervr-drm-ignore.rules
+	90-suez-battery-empty.rules
 	90-suez-gadget-vbus.rules
 	90-suez-gauge-capacity.rules
 	90-suez-mt6630-addr.rules
@@ -128,8 +129,10 @@ package() {
 	install -Dm644 "$srcdir"/90-suez-gauge-capacity.rules \
 		"$pkgdir"/usr/lib/udev/rules.d/90-suez-gauge-capacity.rules
 
-	# Act on an empty battery at 1 %, where the gauge stands until its
-	# cut-off, and power off, as Fire OS did at 0 %; see the two files.
+	# Power off on an empty battery at 0 %, as Fire OS did, and warn at
+	# 1 %, where the gauge stands until its cut-off; see the three files.
+	install -Dm644 "$srcdir"/90-suez-battery-empty.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/90-suez-battery-empty.rules
 	install -Dm644 "$srcdir"/60-suez-battery-levels.conf \
 		"$pkgdir"/etc/UPower/UPower.conf.d/60-suez-battery-levels.conf
 	install -Dm644 "$srcdir"/suez-powerdevilrc \
@@ -329,8 +332,9 @@ sha512sums="
 76ab946d5e09ddc8674c429aaf09ae6667aa39c00a68c32e0826f484e94d3f6de3aa6e20e63cba811cb65b08b8fa111535a17fc9585bbb0d22396bc95001fa02  50-powervr-vulkan.conf
 436ce8272abaa915745b857e907b9a970ff656e336ef2412c60df89ce92b1b79cc46ba434ce504075ce06ca33c23633c6418190f01e6c6264c705647e50faf10  51-gtk-renderer.conf
 614a7a4ce8dfe64b50f43e500499ae12d57082981b2d5a465fcb969d3281fe20f0444ff09f53ffb7f38265f1d9590f2c7f8900a232a05b379211ecc0b7db572d  52-qsg-atlas.conf
-f95f1234496704c41513f7b7ab56773a0b0cc4b80fd29a9be71eae6e60d96a813dd595323f96d1a2a48e985b07da5673234a850c3d4ea9e4f5e3be7bb8e02618  60-suez-battery-levels.conf
+55fc48af51eb96833efa9f262abdf4c87e95fda8d814bb7e686b72d1da99e82d64fbc145b74daa36685d10349a95f5089cdab1cb37dd360a6c7befd6650b5210  60-suez-battery-levels.conf
 854834243154653d29c2ac2d514199fb981caa77ec482352b9644803f8f8542899db72e29907e9fd1a1d5fb966665a92fb2154c93977df35d65b8b312a5c2de7  61-powervr-drm-ignore.rules
+578c45515ea4149f941247c8addb1b7271b30dac00289fc0cf32af68eb44e7079d9c83946bbd2af238a776a1c943cb9df5828aec228cc0deabee1effaca0eb81  90-suez-battery-empty.rules
 ac282f372d5786a94dcc14c3ef0d8b95c0b8eca0b348515c86cc7510cfdf4a1dbd72c14f018b065a233e0ea2cc23e36c55f86ad8fb4012b995304f3abf563fe9  90-suez-gadget-vbus.rules
 4f3667cbf076748d4da584d50bd7ff6ee90408a4a591a69a65f7e414e1521a9de5181556cfc3b51609b4f95ac4ddba7e7ba2b5f4337bf4cc80f12d9052200d72  90-suez-gauge-capacity.rules
 6ed2f313000ba2a088120c4b413a21cfa721db812bafb94c1a0ee5e6e732048f797421c86643dc57aef56d55943aa635a17782a3f95fc2260e676ec2b497808d  90-suez-mt6630-addr.rules
@@ -351,7 +355,7 @@ d2c153cb3af543a68ce8be24073a803fab66cd9561d003842658e77f7841abf4279bd83a21916a90
 90df791c68d4377cc6179406e6328d896b9ae72fcfa53dffca05498d3280901ad4aebad3cd05413171efc29d64f7779c91222517895ee53caef8b99dace1ea62  suez-mt6630-bdaddr@.service
 b85003d389086f92509a8f922bf1a4bd1091c0070ffaf19a26e22bddba31691f229138ad496a609e449357b2ae591dfd185e361a481e5a4d7050d52b81bd28fc  suez-oomd-app.conf
 3fa35f1a7a891ded303efffb91880963d4872933f6e9d665d44f4bd6dfac2f38f5fe0ac535a57ea3bffc7ce4099dc10fa957840921bf420b53da10ce711bb1a6  suez-gtk-renderer.conf
-00d01f4d4ef1510c0760b937967007f6c7faaa726cb034a6057adaec922f33637e1d2e03592c0f5457bbe0fc77a42a10522819cb3165626a50fc818cfac6e533  suez-powerdevilrc
+e52f1aa97e6ec4bc7eba85e35d9ef60a3963656de10d04b0f82bd4160926838a39c64dd8e0cfd2bfb7ab36fd0f1d43fc601fbd65c53460c428036056e148dd9d  suez-powerdevilrc
 5c75e206ef78b51a328f2039d6410ca5fd01713e560b5bc87a1c6fedb0f7c94fbc4f2e698797d645a1027c8687ecf3d32535de949653ccdf18662b981a17fb22  suez-powervr-vulkan.conf
 93fe4fe082be244906dd1bdb16ec69527db4a4b702864b928f933cc39f16eae0228c987e49d0c94224263cfd8c4f89235bf200e0dbcf13f82a27d2d895159e88  suez-prefs.js
 4762ee3e6e81742afc0472e37c11939aafb0567005f426dad78d9ba80de478754bec3d98980b2582769db574d35b55cfb160fd019a205526a30dbb94b5bbb13b  suez-pstore-keep
