@@ -8,5 +8,5 @@
 # warn at 1 % instead (60-suez-battery-levels.conf, /etc/xdg/powerdevilrc).
 ACTION=="change", SUBSYSTEM=="power_supply", KERNEL=="mt6397-battery", \
 	ENV{POWER_SUPPLY_CAPACITY}=="0", ENV{POWER_SUPPLY_STATUS}=="Discharging", \
-	RUN+="/usr/bin/logger -t suez-battery-empty 'battery at 0 % with no charger: powering off'", \
+	RUN+="/usr/bin/logger -t suez-battery-empty 'battery at 0 percent with no charger: powering off'", \
 	RUN+="/usr/bin/systemctl --no-block poweroff"
