@@ -3,7 +3,7 @@ maintainer="Ryan Brue <ryanbrue.dev@gmail.com>"
 pkgname=device-amazon-sheldonp
 pkgdesc="Amazon Fire TV Stick 3rd Gen (mainline)"
 pkgver=1
-pkgrel=11
+pkgrel=12
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -21,7 +21,8 @@ source="deviceinfo kernel-cmdline.conf unudhcpd.conf unudhcpd.confd
 	usb-signaller-developer-mode.conf 61-amazon-fire-tv-remote.hwdb
 	osk-on-demand.py osk-on-demand.service plasma-keyboard-lowmem.desktop
 	plasmashell-lowmem.conf qtwebengine-lowend.conf rt-uclamp.conf
-	powervr-bind.service powervr.conf watchdog.conf"
+	powervr-bind.service powervr.conf watchdog.conf powerdevilrc
+	logind-no-auto-suspend.conf sleep-s2idle.conf"
 
 build() {
 	devicepkg_build $startdir $pkgname
@@ -72,6 +73,13 @@ package() {
 	# systemd feeds the hardware watchdog (see the file).
 	install -Dm644 "$srcdir"/watchdog.conf \
 		"$pkgdir"/usr/lib/systemd/system.conf.d/60-sheldonp-watchdog.conf
+	# Never suspend on its own: only a magic packet wakes the stick, not
+	# the remote (see the files). Explicit suspend uses s2idle.
+	install -Dm644 "$srcdir"/powerdevilrc "$pkgdir"/etc/xdg/powerdevilrc
+	install -Dm644 "$srcdir"/logind-no-auto-suspend.conf \
+		"$pkgdir"/usr/lib/systemd/logind.conf.d/60-sheldonp-no-auto-suspend.conf
+	install -Dm644 "$srcdir"/sleep-s2idle.conf \
+		"$pkgdir"/usr/lib/systemd/sleep.conf.d/60-sheldonp-s2idle.conf
 	# xwaylandvideobridge (screen sharing for X11 apps; there are none here)
 	# kept Xwayland running at ~120 MiB of GPU memory plus its own 51 MiB:
 	# mask its autostart unit. Undo: rm this link.
@@ -95,4 +103,7 @@ a995c0aa47a88618c62594c59502a2762e79bd90b0220abd2ba813630cc6b7ee67ccd2e13b88c69c
 b4604910688dcbcd83ec51278af20c62ed2b2efd0d169ca97f1a764e3e0d61545c370216849235528f7ee547cdd97341b688cfec0ae971a5e66a8ff850917067  powervr-bind.service
 e51d39eb4ab149dd9c695f183da79bb33e24d9b42ed52bbdae1e21739aaa4bad4bb21c7cf3cb34a96cd37afd680f78076598ae3289c5d2c7b8d42cb0d90edf93  powervr.conf
 693a0aa47a86e5f580616a39cfbac4144235442a4715e5fa2fd188356cb6004c17663516449e28b1eabb85fe44a2029c4503d7690f4091fce169e93cf8e25076  watchdog.conf
+eb7dead2c16fac48f60cbc03c16e32a8eee43adc90e4d6bbbc333f4d3b45db3fb503e91f160eec175a959e847eaef320059a3556f2618c0fc453cf6515cf500a  powerdevilrc
+6b4f62d544aece507df3d772828cdba2b04d52d1ddddffded5f80a4ba183dca9cfa6cd9115d4a2e4b2a84a1db34441cc8da3124e3487be6049f4425f7f3ebad4  logind-no-auto-suspend.conf
+3663299dcc118f7c5f1a5baf620db7aaf54c46ebd5badcc2e7a93fc9d57ecec03a8305b5d5ac8a3f82c6bc5baed196e8484cccd542027132fd05e3738aa50476  sleep-s2idle.conf
 "

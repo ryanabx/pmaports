@@ -1,0 +1,13 @@
+# /etc/xdg/powerdevilrc: the stick never suspends on its own. A suspended
+# stick can be woken only by a Wake-on-WLAN magic packet, not by the remote,
+# so an idle suspend left it asleep until someone pulled the power (2026-11-22
+# and 11-23). Explicit suspend (the power menu, systemctl suspend) still works.
+# A user's ~/.config/powerdevilrc overrides this.
+[AC][SuspendAndShutdown]
+AutoSuspendAction=0
+
+[Battery][SuspendAndShutdown]
+AutoSuspendAction=0
+
+[LowBattery][SuspendAndShutdown]
+AutoSuspendAction=0
