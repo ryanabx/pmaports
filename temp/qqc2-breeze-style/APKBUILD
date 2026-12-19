@@ -14,11 +14,11 @@
 # does not silently replace it; rebase onto each new Alpine version.
 maintainer="team/kde <bribbers@disroot.org>"
 pkgname=qqc2-breeze-style
-pkgver=6.8.3
-pkgrel=101
+pkgver=6.8.4
+pkgrel=100
 pkgdesc="Breeze inspired QQC2 style"
-# armhf blocked by qt6-qtdeclarative
-arch="all !armhf"
+# aarch64 only: built for amazon-suez alone.
+arch="aarch64"
 url="https://www.plasma-mobile.org/"
 license="LicenseRef-KDE-Accepted-LGPL AND LicenseRef-KFQF-Accepted-GPL"
 depends="kirigami"
@@ -64,7 +64,7 @@ package() {
 }
 
 sha512sums="
-2e1d1695973e36198863ac561a2b627b8f182e7a62220bb94233ec2ef062ba052f2982c40905bd3e2626d056c4849791bfc2a536445582081b4ef93fbbb2fb2d  qqc2-breeze-style-6.8.3.tar.xz
+aac44c70e91b76c7efdec3ce6b75faf2bfa6e1c4978ff797c4ae493ebb46d1885874643e09cf3ea309c294a4c0ceb04e255afae7aa249e00ed400b4886606281  qqc2-breeze-style-6.8.4.tar.xz
 707e5937439d19d1566d0e3e6ea43364e8ee09e5b89e5d2f927489f67ae468cfdbe92e5694c7d2883d852e50dfc6aae9e79e45c96970c1e0257ddc9707468f42  0001-progressbar-indeterminate-animation.patch
 c31b1d0277633dff6206e611fd64b6e5bf61ad3476fe2632650285077f87a9e60e4044bc99066cb86f18ee87a2b4eecd04c8e053b877774a31794017a487e0e5  0002-busyindicator-fade-numberanimation.patch
 "
