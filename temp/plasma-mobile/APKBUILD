@@ -16,6 +16,8 @@
 # 0006 (r104) gives the quick settings panel the simple shadow: action drawer
 # frame 10.5 -> 6.2 ms GPU (§17). 0007 (r105, on 0003) updates MarqueeLabel's fade
 # mask only when the text leaves or reaches its start (§18).
+# 6.8.4-r100 (2026-12-18): rebased onto 6.8.4 with Alpine's two patches
+# (alpine-0001: the task switcher loads under Qt 6.12; alpine-0002).
 #
 # pkgrel is far above Alpine's so that a rebuild of the same version does not
 # silently replace it; rebase onto each new plasma-mobile version.
@@ -23,11 +25,11 @@
 # group=kde-plasma
 maintainer="team/kde <bribbers@disroot.org>"
 pkgname=plasma-mobile
-pkgver=6.8.3
-pkgrel=105
+pkgver=6.8.4
+pkgrel=100
 pkgdesc="Modules providing phone functionality for Plasma"
-# armhf blocked by qt6-qtdeclarative
-arch="all !armhf"
+# aarch64 only: built for amazon-suez alone.
+arch="aarch64"
 url="https://www.plasma-mobile.org/"
 license="GPL-2.0-or-later AND LGPL-2.1-or-later"
 depends="
@@ -98,6 +100,8 @@ case "$pkgver" in
 esac
 _repo_url="https://invent.kde.org/plasma/plasma-mobile.git"
 source="https://download.kde.org/$_rel/plasma/$pkgver/plasma-mobile-$pkgver.tar.xz
+	alpine-0001-Work-around-Qt6.12-change-that-prevents-taskswitcher-from-loading.patch
+	alpine-0002-actiondrawer-Avoid-shadowing-the-quick-settings-enab.patch
 	99-flashlight.rules
 	0001-taskswitcher-Hide-window-thumbnails-while-the-effect.patch
 	0002-taskswitcher-Re-enable-view-caching.patch
@@ -114,7 +118,8 @@ build() {
 		-DCMAKE_INSTALL_PREFIX=/usr \
 		-DCMAKE_INSTALL_LIBDIR=lib \
 		-DINSTALL_SYSTEMD_SERVICE=ON
-	cmake --build build
+	# The builder sets JOBS; samurai would otherwise start nproc+2 jobs.
+	cmake --build build --parallel "${JOBS:-2}"
 }
 
 check() {
@@ -142,7 +147,9 @@ waydroid() {
 }
 
 sha512sums="
-ae1c389294e2ba3393ba3b001fa88a959f3babfd0cbb06df735d35ab039255d73d6a7499d66a7bd98647b848385e4e545a25bc1b1420ecfd564c28c21067704c  plasma-mobile-6.8.3.tar.xz
+c533492e57e12b087e5f295cd079d0163a36580335ab8c2799b9714926de90a217b7c2abbefcda2c0e8b547c29764f1bceb19099d33a6a7a29a81b8ef6c5bfd8  plasma-mobile-6.8.4.tar.xz
+a42ef1c06f81ed8e65820ed8d8b05f079b9308cfbb883d6133b293b28ec593a2df7d68e4a9d02492699d954b19a31667bc6b1d34309e78b47ff91e0109ce8543  alpine-0001-Work-around-Qt6.12-change-that-prevents-taskswitcher-from-loading.patch
+6fcd3ea0cd581aa042246548e9ad7ccd6a1731e4d72adf4eb67e470836bf3e88ec0a4d991a5726341121f972889a86d42a0f75a95311944e197452dd12696030  alpine-0002-actiondrawer-Avoid-shadowing-the-quick-settings-enab.patch
 4badc25cbb7dc84d6af54cff5f3c09dcc37da86b7e930bdcab6d75f8dd90ef0dd9c8a3837ab696b1f4de9cad82d5e64ddd44904640a92e910a8f45524542be95  99-flashlight.rules
 da5cc855424a4fe80999fcda4a6d486684f5e707510dfdc1269715e9166ee9ec354cd647ddf085783d6b509e32b855404d20765054278e0e99e474aefe707553  0001-taskswitcher-Hide-window-thumbnails-while-the-effect.patch
 055ad50759759b4db35830785392aa07c3b1e8e8ac8e4f026cb2c6e1043104cc6a0db24a5292ab3a90af595635cb4d615ade63af32d30318a35feb22e283be6e  0002-taskswitcher-Re-enable-view-caching.patch
